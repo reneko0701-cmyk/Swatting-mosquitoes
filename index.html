@@ -1,1 +1,1339 @@
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>九宮格打蚊子產生器｜夏夜逐蚊記</title>
+    <!-- 引入 Tailwind CSS 以進行響應式佈局 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Tone.js 產生免外部音檔的清脆木質音效 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- 引入文青明體與黑體字型 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            /* 靜謐森林綠與和紙漸層背景 */
+            background: linear-gradient(160deg, #e8efe9 0%, #d4e2d7 50%, #c2d6c7 100%);
+            color: #16241b;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow-x: hidden;
+        }
 
+        .font-serif-art {
+            font-family: 'Noto Serif TC', serif;
+        }
+
+        .game-grid {
+            cursor: pointer;
+        }
+
+        /* 文青綠和紙質感格子樣式 */
+        .grid-cell {
+            background: rgba(250, 252, 249, 0.92);
+            border: 1.5px solid #6c8c75;
+            box-shadow: 0 4px 12px rgba(42, 68, 52, 0.08);
+            transition: transform 0.12s ease, background-color 0.2s ease, border-color 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .grid-cell:hover {
+            background: #f2f7f3;
+            border-color: #3f5e48;
+        }
+
+        .grid-cell:active {
+            transform: scale(0.97);
+            background: #e4ede6;
+        }
+
+        /* 點錯格子時的微幅震動與枯葉赭紅提示 */
+        @keyframes shakeWrong {
+            0%, 100% { transform: translateX(0); background-color: rgba(248, 236, 234, 0.95); border-color: #a85a52; }
+            25%, 75% { transform: translateX(-4px); }
+            50% { transform: translateX(4px); }
+        }
+
+        .cell-wrong {
+            animation: shakeWrong 0.3s ease-in-out;
+        }
+
+        /* 蚊子細膩振翅與懸停動畫 */
+        @keyframes mosquitoHover {
+            0%, 100% { transform: translate(0, 0) rotate(-3deg); }
+            33% { transform: translate(2px, -4px) rotate(4deg); }
+            66% { transform: translate(-3px, 2px) rotate(-2deg); }
+        }
+
+        @keyframes wingFlapLeft {
+            0%, 100% { transform: rotate(0deg) scaleY(1); }
+            50% { transform: rotate(-22deg) scaleY(0.75); }
+        }
+        @keyframes wingFlapRight {
+            0%, 100% { transform: rotate(0deg) scaleY(1); }
+            50% { transform: rotate(22deg) scaleY(0.75); }
+        }
+
+        .mosquito-container {
+            animation: mosquitoHover 0.65s infinite ease-in-out;
+            pointer-events: none;
+        }
+
+        .wing-left {
+            transform-origin: 48px 46px;
+            animation: wingFlapLeft 0.07s infinite linear;
+        }
+
+        .wing-right {
+            transform-origin: 52px 46px;
+            animation: wingFlapRight 0.07s infinite linear;
+        }
+
+        /* 蟑螂觸鬚與爬行微動動畫 */
+        @keyframes roachScuttle {
+            0%, 100% { transform: translate(0, 0) rotate(-6deg); }
+            25% { transform: translate(2px, -2px) rotate(5deg); }
+            50% { transform: translate(-2px, 2px) rotate(-4deg); }
+            75% { transform: translate(2px, 1px) rotate(6deg); }
+        }
+
+        .roach-container {
+            animation: roachScuttle 0.35s infinite ease-in-out;
+            pointer-events: none;
+        }
+
+        /* 藍白拖鞋重擊落下動畫 */
+        @keyframes slipperSmash {
+            0% { transform: scale(1.6) rotate(-25deg) translateY(-18px); opacity: 0.95; }
+            35% { transform: scale(0.95) rotate(-12deg) translateY(0); opacity: 1; }
+            70% { transform: scale(1) rotate(-12deg) translateY(0); opacity: 1; }
+            100% { transform: scale(1.05) rotate(-12deg) translateY(0); opacity: 0; }
+        }
+
+        .slipper-effect {
+            animation: slipperSmash 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            pointer-events: none;
+        }
+
+        /* 擊中時的極簡水墨漣漪特效 */
+        @keyframes ripplePop {
+            0% { transform: scale(0.35); opacity: 1; }
+            45% { transform: scale(1.08); opacity: 0.95; }
+            100% { transform: scale(1.3); opacity: 0; }
+        }
+
+        @keyframes bloodDropSpray {
+            0% { transform: translate(0, 0) scale(0.4); opacity: 1; }
+            100% { transform: translate(var(--tx), var(--ty)) scale(1.15); opacity: 0; }
+        }
+
+        .splat-effect {
+            animation: ripplePop 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            pointer-events: none;
+        }
+
+        .blood-droplet {
+            animation: bloodDropSpray 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .splat-effect {
+            animation: ripplePop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            pointer-events: none;
+        }
+
+        /* 浮動得分文字動畫 */
+        @keyframes floatScore {
+            0% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(-32px); opacity: 0; }
+        }
+
+        .score-popup {
+            animation: floatScore 0.6s ease-out forwards;
+            pointer-events: none;
+        }
+
+        /* 題目淡入微浮動動畫 */
+        @keyframes promptFade {
+            0% { opacity: 0.4; transform: translateY(3px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+
+        .prompt-pop {
+            animation: promptFade 0.18s ease-out;
+        }
+
+        /* 文青墨綠按鈕樣式 */
+        .btn-literary {
+            background-color: #2f4a39;
+            color: #ffffff;
+            border: 1px solid #1f3326;
+            box-shadow: 0 4px 12px rgba(31, 51, 38, 0.25);
+            transition: all 0.2s ease;
+        }
+
+        .btn-literary:hover {
+            background-color: #23382b;
+            transform: translateY(-1px);
+        }
+
+        .btn-literary:active {
+            transform: translateY(1px);
+        }
+
+        /* 允許輸入框正常選取文字 */
+        input {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-3 sm:p-5">
+
+    <!-- 產生器雙欄並排容器：左側為產生器，右側為遊戲畫面 -->
+    <div id="mainLayout" class="w-full max-w-5xl grid grid-cols-1 md:grid-cols-2 items-stretch justify-center gap-4 sm:gap-6">
+
+        <!-- 左側：九宮格打蚊子產生器設定面板 -->
+        <div id="editorPanel" class="w-full bg-[#f8faf7]/95 backdrop-blur-md rounded-2xl shadow-xl border border-[#8ba693] p-4 sm:p-6 flex flex-col justify-between">
+            <div>
+                <!-- 面板標頭 -->
+                <div class="flex items-center justify-between pb-3 mb-4 border-b border-[#b9cbbd]">
+                    <div>
+                        <h2 class="font-serif-art text-xl font-black text-[#122118] tracking-widest">
+                            九宮格打蚊子產生器
+                        </h2>
+                        <p class="text-xs font-bold text-[#2d4536] tracking-wider mt-0.5">自訂題庫・秒數節奏・匯出專屬網頁</p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-md bg-[#e2ece4] text-[#172b1f] text-xs font-bold border border-[#9eb5a4]">
+                        即時套用
+                    </span>
+                </div>
+
+                <!-- 害蟲目標與道具選擇（蚊子 / 蟑螂藍白拖 / 蚊蟑綜合版） -->
+                <div class="mb-4">
+                    <label class="block text-xs font-bold text-[#1b3023] tracking-wider mb-1.5">出沒目標與打擊道具：</label>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button type="button" data-mode="mosquito" class="mode-btn py-2 px-1.5 rounded-lg bg-[#2f4a39] text-white text-xs font-bold tracking-wider border border-[#1f3326] transition cursor-pointer flex items-center justify-center gap-1">
+                            <span>🦟</span>
+                            <span>只打蚊子</span>
+                        </button>
+                        <button type="button" data-mode="cockroach" class="mode-btn py-2 px-1.5 rounded-lg bg-[#e2ece4] hover:bg-[#d3e2d6] text-[#14241a] text-xs font-bold tracking-wider border border-[#8fa896] transition cursor-pointer flex items-center justify-center gap-1">
+                            <span>🩴</span>
+                            <span>蟑螂藍紅白拖</span>
+                        </button>
+                        <button type="button" data-mode="mixed" class="mode-btn py-2 px-1.5 rounded-lg bg-[#e2ece4] hover:bg-[#d3e2d6] text-[#14241a] text-xs font-bold tracking-wider border border-[#8fa896] transition cursor-pointer flex items-center justify-center gap-1">
+                            <span>⚡</span>
+                            <span>蚊蟑綜合版</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 遊戲標題與時間節奏設定 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                    <div>
+                        <label for="inputMainTitle" class="block text-xs font-bold text-[#1b3023] mb-1">遊戲主標題 (建議5字)</label>
+                        <input id="inputMainTitle" type="text" maxlength="10" value="夏夜逐蚊記" class="w-full px-3 py-1.5 rounded-lg bg-white border border-[#7c9a84] text-[#122118] text-sm font-bold focus:outline-none focus:border-[#2f4a39]">
+                    </div>
+                    <div>
+                        <label for="inputSubTitle" class="block text-xs font-bold text-[#1b3023] mb-1">副標題說明</label>
+                        <input id="inputSubTitle" type="text" maxlength="16" value="看題辨位・眼明手快拍落" class="w-full px-3 py-1.5 rounded-lg bg-white border border-[#7c9a84] text-[#122118] text-sm font-bold focus:outline-none focus:border-[#2f4a39]">
+                    </div>
+                    <div>
+                        <label for="inputStartBtnText" class="block text-xs font-bold text-[#1b3023] mb-1">開始按鈕文字 (4字內)</label>
+                        <input id="inputStartBtnText" type="text" maxlength="6" value="開始打蚊" class="w-full px-3 py-1.5 rounded-lg bg-white border border-[#7c9a84] text-[#122118] text-sm font-bold focus:outline-none focus:border-[#2f4a39]">
+                    </div>
+                    <div>
+                        <label for="inputDuration" class="block text-xs font-bold text-[#1b3023] mb-1">遊戲倒數秒數 (秒)</label>
+                        <input id="inputDuration" type="number" min="10" max="180" step="5" value="30" class="w-full px-3 py-1.5 rounded-lg bg-white border border-[#7c9a84] text-[#122118] text-sm font-bold focus:outline-none focus:border-[#2f4a39]">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="inputDelay" class="block text-xs font-bold text-[#1b3023] mb-1">出題後目標延遲 (秒)</label>
+                        <input id="inputDelay" type="number" min="0" max="2" step="0.05" value="0.15" class="w-full px-3 py-1.5 rounded-lg bg-white border border-[#7c9a84] text-[#122118] text-sm font-bold focus:outline-none focus:border-[#2f4a39]">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="inputAutoEscape" class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-[#7c9a84] cursor-pointer hover:bg-[#f2f7f3] transition">
+                            <div>
+                                <div class="text-xs font-bold text-[#122118]">目標現身 1 秒未擊中自動消失（溜走）</div>
+                                <div class="text-[11px] font-medium text-[#3b5946]">開啟後目標停留 1 秒未打中即逃逸，並即時統計「漏網逃逸」次數</div>
+                            </div>
+                            <input id="inputAutoEscape" type="checkbox" checked class="w-4 h-4 accent-[#2f4a39] rounded cursor-pointer shrink-0">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 九宮格各格題目設定容器 -->
+                <div class="mb-4">
+                    <label class="block text-xs font-bold text-[#1b3023] tracking-wider mb-1.5">九宮格各格題目設定（共 9 格）：</label>
+                    <div id="cellInputsGrid" class="grid grid-cols-3 gap-1.5">
+                        <!-- 9格輸入框由 JavaScript 動態生成 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部產生器操作按鈕：套用並試玩 / 下載獨立 HTML 檔 -->
+            <div class="pt-3 border-t border-[#b9cbbd] flex flex-col gap-2">
+                <div id="toastBanner" class="hidden text-center text-xs font-bold text-[#183824] bg-[#d4eadb] border border-[#7aa889] py-1.5 px-3 rounded-lg">
+                    已套用最新設定！
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="applyPlayBtn" type="button" class="btn-literary py-2.5 px-3 rounded-lg text-xs sm:text-sm font-serif-art font-bold tracking-wider cursor-pointer text-center">
+                        套用並立即試玩
+                    </button>
+                    <button id="downloadHtmlBtn" type="button" class="py-2.5 px-3 rounded-lg bg-[#e2ece4] hover:bg-[#d1e0d4] text-[#122118] text-xs sm:text-sm font-serif-art font-bold tracking-wider border border-[#7c9a84] transition cursor-pointer text-center">
+                        下載獨立遊戲檔
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右側：九宮格打蚊子即時預覽與遊玩區 -->
+        <div id="gamePanel" class="w-full bg-[#f8faf7]/95 backdrop-blur-md rounded-2xl shadow-xl border border-[#8ba693] p-4 sm:p-6 flex flex-col items-center justify-between relative">
+            
+            <!-- 頂部題目標題與功能按鈕 -->
+            <div class="w-full flex items-center justify-between pb-3 mb-4 border-b border-[#b9cbbd]">
+                <div>
+                    <h1 id="displayMainTitle" class="font-serif-art text-2xl sm:text-[26px] font-black text-[#122118] tracking-[0.18em]">
+                        夏夜逐蚊記
+                    </h1>
+                    <p id="displaySubTitle" class="text-xs font-bold text-[#2d4536] tracking-widest mt-0.5">看題辨位・眼明手快拍落</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button id="toggleEditorBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-[#2f4a39] hover:bg-[#23382b] text-white text-xs font-bold tracking-wider transition flex items-center gap-1 shadow-sm cursor-pointer" title="開啟或收合產生器設定">
+                        <span>✎</span>
+                        <span id="toggleEditorText">收合編輯</span>
+                    </button>
+                    <button id="soundToggleBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-[#e2ece4] hover:bg-[#d3e2d6] text-[#14241a] text-xs font-bold tracking-wider transition flex items-center gap-1 border border-[#8fa896] cursor-pointer" title="切換音效">
+                        <span id="soundIcon">●</span>
+                        <span id="soundText">聲響開</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 遊戲控制列：暫停 / 重新來過 / 結束 -->
+            <div id="controlBar" class="w-full grid grid-cols-3 gap-2 mb-4 opacity-50 pointer-events-none transition-opacity duration-200">
+                <button id="pauseBtn" type="button" class="py-1.5 px-2 rounded-lg bg-[#e2ece4] hover:bg-[#d3e2d6] active:scale-95 text-[#14241a] text-xs font-serif-art font-bold tracking-widest border border-[#8fa896] transition cursor-pointer">
+                    暫停歇息
+                </button>
+                <button id="restartBtn" type="button" class="py-1.5 px-2 rounded-lg bg-[#e2ece4] hover:bg-[#d3e2d6] active:scale-95 text-[#14241a] text-xs font-serif-art font-bold tracking-widest border border-[#8fa896] transition cursor-pointer">
+                    重新來過
+                </button>
+                <button id="endBtn" type="button" class="py-1.5 px-2 rounded-lg bg-[#f2e4e2] hover:bg-[#e8d3d0] active:scale-95 text-[#69221b] text-xs font-serif-art font-bold tracking-widest border border-[#c4928d] transition cursor-pointer">
+                    結束本局
+                </button>
+            </div>
+
+            <!-- 極簡數據紀錄列 -->
+            <div id="statsGrid" class="w-full grid grid-cols-4 gap-2 mb-5">
+                <div class="bg-[#edf3ee] border border-[#9cb5a3] rounded-xl py-2 px-1.5 text-center">
+                    <div class="text-[11px] sm:text-xs font-bold text-[#2b4233] tracking-wider">拾得積分</div>
+                    <div id="scoreDisplay" class="font-serif-art text-lg sm:text-xl font-black text-[#122118] mt-0.5">0</div>
+                </div>
+                <div class="bg-[#edf3ee] border border-[#9cb5a3] rounded-xl py-2 px-1.5 text-center">
+                    <div class="text-[11px] sm:text-xs font-bold text-[#2b4233] tracking-wider">餘下光陰</div>
+                    <div id="timeDisplay" class="font-serif-art text-lg sm:text-xl font-black text-[#163020] mt-0.5">30s</div>
+                </div>
+                <div class="bg-[#edf3ee] border border-[#9cb5a3] rounded-xl py-2 px-1.5 text-center">
+                    <div class="text-[11px] sm:text-xs font-bold text-[#2b4233] tracking-wider">連拍韻律</div>
+                    <div id="comboDisplay" class="font-serif-art text-lg sm:text-xl font-black text-[#122118] mt-0.5">0</div>
+                </div>
+                <div id="missStatBox" class="bg-[#f7eded] border border-[#c49c98] rounded-xl py-2 px-1.5 text-center">
+                    <div class="text-[11px] sm:text-xs font-bold text-[#6e2a23] tracking-wider">漏網逃逸</div>
+                    <div id="missCountDisplay" class="font-serif-art text-lg sm:text-xl font-black text-[#8f261c] mt-0.5">0</div>
+                </div>
+            </div>
+
+            <!-- 九宮格主區域 -->
+            <div class="relative w-full aspect-square max-w-[320px] mb-5">
+                <div id="gridBoard" class="game-grid w-full h-full grid grid-cols-3 grid-rows-3 gap-2.5 sm:gap-3">
+                    <!-- 9個純淨和紙格子由 JavaScript 動態生成 -->
+                </div>
+
+                <!-- 暫停中覆蓋層 -->
+                <div id="pauseOverlay" class="hidden absolute inset-0 bg-[#18291e]/95 backdrop-blur-sm rounded-xl flex flex-col items-center justify-center p-6 text-center z-10 border border-[#6e8f79]">
+                    <div class="text-xs font-bold text-[#e3f2e8] tracking-[0.3em] mb-2 border border-[#8ab096] px-3 py-0.5 rounded-full">
+                        暫且歇息
+                    </div>
+                    <h3 class="font-serif-art text-2xl font-bold text-white tracking-widest mb-2">
+                        清風拂簾・時光暫駐
+                    </h3>
+                    <p class="text-[#edf7f0] text-xs sm:text-sm mb-6 tracking-wider">
+                        目標已暫隱，準備好隨時繼續。
+                    </p>
+                    <div class="flex gap-3">
+                        <button id="resumeBtn" type="button" class="btn-literary font-serif-art font-bold px-6 py-2 rounded-lg text-sm tracking-[0.2em] cursor-pointer">
+                            繼續逐蚊
+                        </button>
+                        <button id="pauseRestartBtn" type="button" class="px-5 py-2 rounded-lg bg-[#2e4738] hover:bg-[#3b5947] text-white text-sm font-serif-art font-bold tracking-[0.15em] border border-[#8ab096] transition cursor-pointer">
+                            重新來過
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 遊戲開始 / 結束 覆蓋層 -->
+                <div id="overlayModal" class="absolute inset-0 bg-[#18291e]/95 backdrop-blur-sm rounded-xl flex flex-col items-center justify-center p-6 text-center z-20 transition-opacity duration-300 border border-[#6e8f79]">
+                    <div id="modalTag" class="text-xs font-bold text-[#e3f2e8] tracking-[0.3em] mb-2 border border-[#8ab096] px-3 py-0.5 rounded-full">
+                        夏夜逐蚊記
+                    </div>
+                    <h2 id="modalTitle" class="font-serif-art text-2xl font-bold text-white tracking-widest mb-3">
+                        靜待蚊蹤現身
+                    </h2>
+                    <p id="modalDesc" class="text-[#f0f7f2] text-xs sm:text-sm mb-6 leading-relaxed tracking-wider">
+                        看題辨位・眼明手快拍落
+                    </p>
+                    
+                    <!-- 結算成績區塊 -->
+                    <div id="resultStats" class="hidden w-full bg-[#243b2d] rounded-xl p-4 mb-6 border border-[#6e917a]">
+                        <div class="text-[#e3f2e8] text-xs font-bold tracking-[0.25em]">本局拾得</div>
+                        <div id="finalScore" class="font-serif-art text-4xl font-black text-white my-1.5">0</div>
+                        <div class="flex justify-around text-xs text-[#edf7f0] mt-3 pt-2.5 border-t border-[#547560] tracking-wider">
+                            <span>拍落：<strong id="finalHits" class="text-white font-serif-art">0</strong> 隻</span>
+                            <span id="finalMissStatWrap">漏網逃逸：<strong id="finalMisses" class="text-[#ffb4ab] font-serif-art">0</strong> 隻</span>
+                            <span>最高連韻：<strong id="finalMaxCombo" class="text-white font-serif-art">0</strong></span>
+                        </div>
+                    </div>
+
+                    <button id="startBtn" type="button" class="btn-literary font-serif-art font-bold px-8 py-2.5 rounded-lg text-base sm:text-lg tracking-[0.25em] cursor-pointer">
+                        開始打蚊
+                    </button>
+                </div>
+            </div>
+
+            <!-- 九宮格下方題目區 -->
+            <div class="w-full bg-[#22382a] rounded-xl p-3.5 sm:p-4 shadow-inner border border-[#567560] text-center">
+                <div class="text-[#edf7f0] text-xs font-bold tracking-[0.3em] mb-1.5">
+                    — 題目・尋蚊方位 —
+                </div>
+                <div id="questionBox" class="bg-white rounded-lg py-2.5 px-4 flex items-center justify-center min-h-[54px] border border-[#72917b]">
+                    <span id="questionText" class="font-serif-art text-xl sm:text-2xl font-black text-[#122118] tracking-[0.22em]">
+                        靜候題目現
+                    </span>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * 九宮格打蚊子產生器《夏夜逐蚊記》
+         * - 支援只打蚊子、打蟑螂（藍白拖鞋）以及蚊蟑隨機綜合版
+         * - 支援即時編輯遊戲主副標題、倒數秒數、出題後目標現身延遲秒數、以及九宮格 9 格各自題目
+         * - 支援一鍵下載獨立 HTML 遊戲網頁檔案
+         */
+
+        // 預設題庫範本集
+        const PRESETS = {
+            literary: {
+                title: '夏夜逐蚊記',
+                subtitle: '看題辨位・眼明手快拍落',
+                labels: [
+                    '左上蚊影動', '正上嗡聲起', '右上逐蚊蹤',
+                    '左中燈下蚊', '正中輕拍落', '右中蚊翼顫',
+                    '左下簾邊蚊', '正下捕蚊時', '右下夜蚊棲'
+                ]
+            },
+            cockroach: {
+                title: '夜襲滅強記',
+                subtitle: '抄起藍白拖・看準方位猛擊',
+                labels: [
+                    '左上強影竄', '頂頭觸鬚晃', '右上夜強逃',
+                    '左中牆角強', '正中藍白拖', '右中廚房強',
+                    '左下暗處強', '正下快重擊', '右下小強棲'
+                ]
+            },
+            mixed: {
+                title: '字展逐蟲記',
+                subtitle: '看題辨位・蚊強隨機出沒',
+                labels: [
+                    '左上展牆蚊', '頂頭詩展強', '右上字畫蚊',
+                    '左中展櫃強', '正中文字展', '右中展燈蚊',
+                    '左下字卷強', '正下展台蚊', '右下墨字強'
+                ]
+            },
+            classic: {
+                title: '方位打蚊戰',
+                subtitle: '看準九宮方位・精準出擊',
+                labels: [
+                    '左上', '正上', '右上',
+                    '左中', '正中', '右中',
+                    '左下', '正下', '右下'
+                ]
+            },
+            taiwan: {
+                title: '電蚊拍出擊',
+                subtitle: '鎖定提示位置・啪一聲解決',
+                labels: [
+                    '左上叮一口', '頂頭嗡嗡叫', '右上想偷咬',
+                    '左邊牆角停', '正中啪一聲', '右邊飛過去',
+                    '左下腳踝癢', '正下快揮拍', '右下抓到你'
+                ]
+            }
+        };
+
+        const POSITION_HINTS = [
+            '1 左上', '2 正上', '3 右上',
+            '4 左中', '5 正中', '6 右中',
+            '7 左下', '8 正下', '9 右下'
+        ];
+
+        // 當前產生器設定狀態
+        const config = {
+            title: '夏夜逐蚊記',
+            subtitle: '看題辨位・眼明手快拍落',
+            startBtnText: '開始打蚊',
+            duration: 30,
+            spawnDelayMs: 150,
+            autoEscapeEnabled: true,
+            targetMode: 'mosquito', // 'mosquito' | 'cockroach' | 'mixed'
+            labels: [...PRESETS.literary.labels]
+        };
+
+        // 遊戲執行狀態管理
+        const gameState = {
+            isPlaying: false,
+            isPaused: false,
+            score: 0,
+            timeLeft: 30,
+            combo: 0,
+            maxCombo: 0,
+            hits: 0,
+            misses: 0,
+            currentTargetIndex: -1,
+            currentEntityType: 'mosquito', // 當前這一回合實際出現的生物 ('mosquito' | 'cockroach')
+            isEntityVisible: false,
+            spawnTimeout: null,
+            despawnTimeout: null,
+            timerInterval: null,
+            soundEnabled: true,
+            editorVisible: true
+        };
+
+        // 視覺 SVG 素材：極簡線條蚊子
+        const LITERARY_MOSQUITO_SVG = `
+            <svg viewBox="0 0 100 100" class="w-4/5 h-4/5 mosquito-container drop-shadow-sm">
+                <!-- 細薄透明雙翼 -->
+                <ellipse cx="34" cy="40" rx="18" ry="6" transform="rotate(-28 34 40)" fill="rgba(185, 210, 192, 0.45)" stroke="#3e5946" stroke-width="1.5" class="wing-left"/>
+                <ellipse cx="66" cy="40" rx="18" ry="6" transform="rotate(28 66 40)" fill="rgba(185, 210, 192, 0.45)" stroke="#3e5946" stroke-width="1.5" class="wing-right"/>
+                <!-- 纖細六足 -->
+                <path d="M44 48 L26 36 L18 44" fill="none" stroke="#24382b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M56 48 L74 36 L82 44" fill="none" stroke="#24382b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M43 54 L22 54 L16 66" fill="none" stroke="#24382b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M57 54 L78 54 L84 66" fill="none" stroke="#24382b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M45 60 L28 74 L22 86" fill="none" stroke="#24382b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M55 60 L72 74 L78 86" fill="none" stroke="#24382b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <!-- 蚊身與竹節紋路 -->
+                <ellipse cx="50" cy="60" rx="4.5" ry="16" fill="#2b4233"/>
+                <line x1="46" y1="54" x2="54" y2="54" stroke="#f7f9f6" stroke-width="1.2"/>
+                <line x1="46" y1="60" x2="54" y2="60" stroke="#f7f9f6" stroke-width="1.2"/>
+                <line x1="47" y1="66" x2="53" y2="66" stroke="#f7f9f6" stroke-width="1.2"/>
+                <!-- 蚊首與長針 -->
+                <circle cx="50" cy="39" r="5" fill="#1b2e22"/>
+                <line x1="50" y1="34" x2="50" y2="18" stroke="#1b2e22" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M48 35 L42 26 M52 35 L58 26" fill="none" stroke="#1b2e22" stroke-width="1.2" stroke-linecap="round"/>
+            </svg>
+        `;
+
+        // 視覺 SVG 素材：擊中蚊子的紅色四散噴血特效
+        const SPLAT_SVG = `
+            <div class="splat-effect absolute inset-0 flex items-center justify-center">
+                <svg viewBox="0 0 100 100" class="w-full h-full overflow-visible">
+                    <!-- 中央不規則鮮紅血漬 -->
+                    <path d="M50 32 C55 29, 61 34, 65 38 C71 39, 73 46, 68 52 C72 58, 66 66, 59 64 C54 70, 45 70, 41 64 C34 66, 28 59, 32 52 C27 46, 30 38, 36 38 C40 33, 45 30, 50 32 Z" fill="rgba(210, 28, 28, 0.85)" stroke="#8c1111" stroke-width="1.2"/>
+                    <!-- 四散噴濺的血滴 -->
+                    <circle cx="26" cy="24" r="3.5" fill="#d91e1e" class="blood-droplet" style="--tx: -14px; --ty: -16px;"/>
+                    <circle cx="74" cy="22" r="4" fill="#c91616" class="blood-droplet" style="--tx: 16px; --ty: -15px;"/>
+                    <circle cx="82" cy="48" r="3" fill="#e02424" class="blood-droplet" style="--tx: 18px; --ty: 2px;"/>
+                    <circle cx="75" cy="76" r="4.2" fill="#b81414" class="blood-droplet" style="--tx: 15px; --ty: 16px;"/>
+                    <circle cx="50" cy="82" r="3.2" fill="#d91e1e" class="blood-droplet" style="--tx: 0px; --ty: 18px;"/>
+                    <circle cx="23" cy="75" r="3.8" fill="#c91616" class="blood-droplet" style="--tx: -16px; --ty: 15px;"/>
+                    <circle cx="17" cy="49" r="3" fill="#e02424" class="blood-droplet" style="--tx: -18px; --ty: -2px;"/>
+                    <circle cx="38" cy="18" r="2.4" fill="#e02424" class="blood-droplet" style="--tx: -8px; --ty: -18px;"/>
+                    <circle cx="64" cy="80" r="2.5" fill="#d91e1e" class="blood-droplet" style="--tx: 10px; --ty: 17px;"/>
+                    <!-- 細小血絲飛濺 -->
+                    <ellipse cx="20" cy="34" rx="4" ry="1.8" transform="rotate(32 20 34)" fill="#c91616" class="blood-droplet" style="--tx: -15px; --ty: -9px;"/>
+                    <ellipse cx="80" cy="34" rx="4" ry="1.8" transform="rotate(-32 80 34)" fill="#c91616" class="blood-droplet" style="--tx: 15px; --ty: -9px;"/>
+                    <ellipse cx="80" cy="64" rx="4" ry="1.8" transform="rotate(35 80 64)" fill="#b81414" class="blood-droplet" style="--tx: 14px; --ty: 10px;"/>
+                    <ellipse cx="20" cy="64" rx="4" ry="1.8" transform="rotate(-35 20 64)" fill="#b81414" class="blood-droplet" style="--tx: -14px; --ty: 10px;"/>
+                    <!-- 擊落文字 -->
+                    <text x="50" y="56" text-anchor="middle" fill="#ffffff" font-size="18" font-family="'Noto Serif TC', serif" font-weight="900" stroke="#7a0c0c" stroke-width="0.7">啪！</text>
+                </svg>
+            </div>
+        `;
+
+        // 視覺 SVG 素材：紅棕色小強（蟑螂）
+        const COCKROACH_SVG = `
+            <svg viewBox="0 0 100 100" class="w-4/5 h-4/5 roach-container drop-shadow-sm">
+                <!-- 長觸鬚 -->
+                <path d="M46 28 Q32 10 20 14" fill="none" stroke="#3b1d0e" stroke-width="1.6" stroke-linecap="round"/>
+                <path d="M54 28 Q68 10 80 14" fill="none" stroke="#3b1d0e" stroke-width="1.6" stroke-linecap="round"/>
+                <!-- 六隻帶刺步足 -->
+                <path d="M40 40 L24 30 L16 36" fill="none" stroke="#3b1d0e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M60 40 L76 30 L84 36" fill="none" stroke="#3b1d0e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M38 52 L20 52 L14 62" fill="none" stroke="#3b1d0e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M62 52 L80 52 L86 62" fill="none" stroke="#3b1d0e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M40 64 L24 78 L18 88" fill="none" stroke="#3b1d0e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M60 64 L76 78 L82 88" fill="none" stroke="#3b1d0e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <!-- 尾鬚 -->
+                <path d="M46 78 L42 86 M54 78 L58 86" fill="none" stroke="#3b1d0e" stroke-width="1.6" stroke-linecap="round"/>
+                <!-- 橢圓油亮紅棕色背甲 -->
+                <ellipse cx="50" cy="56" rx="14" ry="23" fill="#6b341a" stroke="#3b1d0e" stroke-width="1.6"/>
+                <!-- 翅膀中線與橫紋 -->
+                <line x1="50" y1="38" x2="50" y2="78" stroke="#3b1d0e" stroke-width="1.3"/>
+                <path d="M38 48 Q50 51 62 48" fill="none" stroke="#4a2210" stroke-width="1.1"/>
+                <path d="M37 58 Q50 61 63 58" fill="none" stroke="#4a2210" stroke-width="1.1"/>
+                <path d="M39 68 Q50 71 61 68" fill="none" stroke="#4a2210" stroke-width="1.1"/>
+                <!-- 前胸背板（盾牌頭罩） -->
+                <ellipse cx="50" cy="34" rx="10" ry="7" fill="#522510" stroke="#2e1509" stroke-width="1.5"/>
+                <circle cx="46" cy="33" r="1.4" fill="#f5e6d8"/>
+                <circle cx="54" cy="33" r="1.4" fill="#f5e6d8"/>
+            </svg>
+        `;
+
+        // 視覺 SVG 素材：經典台灣藍白拖鞋重擊＋小強噴汁特效
+        const BLUE_WHITE_SLIPPER_SVG = `
+            <div class="slipper-effect absolute inset-0 flex items-center justify-center">
+                <svg viewBox="0 0 100 100" class="w-full h-full overflow-visible drop-shadow-md">
+                    <!-- 小強被壓扁爆出的黃綠色汁液灘 -->
+                    <path d="M50 24 C58 20, 67 26, 73 32 C81 35, 83 45, 76 53 C82 61, 74 72, 64 70 C58 78, 42 78, 36 70 C26 72, 18 62, 24 53 C17 45, 20 35, 28 32 C34 26, 42 20, 50 24 Z" fill="rgba(163, 198, 22, 0.88)" stroke="#657c0a" stroke-width="1.4"/>
+                    <!-- 四散噴飛的小強汁液滴 -->
+                    <circle cx="20" cy="20" r="4.2" fill="#a8cf19" class="blood-droplet" style="--tx: -16px; --ty: -16px;"/>
+                    <circle cx="80" cy="18" r="4.5" fill="#9bc213" class="blood-droplet" style="--tx: 18px; --ty: -16px;"/>
+                    <circle cx="86" cy="50" r="3.8" fill="#b4db21" class="blood-droplet" style="--tx: 20px; --ty: 3px;"/>
+                    <circle cx="78" cy="80" r="4.6" fill="#8fb310" class="blood-droplet" style="--tx: 17px; --ty: 17px;"/>
+                    <circle cx="50" cy="86" r="3.8" fill="#a8cf19" class="blood-droplet" style="--tx: 0px; --ty: 20px;"/>
+                    <circle cx="20" cy="79" r="4.4" fill="#9bc213" class="blood-droplet" style="--tx: -17px; --ty: 16px;"/>
+                    <circle cx="14" cy="49" r="3.8" fill="#b4db21" class="blood-droplet" style="--tx: -20px; --ty: -2px;"/>
+                    <ellipse cx="18" cy="32" rx="4.5" ry="2" transform="rotate(30 18 32)" fill="#9bc213" class="blood-droplet" style="--tx: -16px; --ty: -10px;"/>
+                    <ellipse cx="82" cy="32" rx="4.5" ry="2" transform="rotate(-30 82 32)" fill="#9bc213" class="blood-droplet" style="--tx: 16px; --ty: -10px;"/>
+                    <!-- 白色底邊 -->
+                    <path d="M36 14 C52 10, 68 18, 68 38 C68 54, 65 72, 62 84 C59 92, 43 92, 39 84 C35 72, 30 54, 30 38 C30 24, 31 16, 36 14 Z" fill="#ffffff" stroke="#1d4ed8" stroke-width="2.5"/>
+                    <!-- 藍色內鞋墊 -->
+                    <path d="M39 18 C51 15, 63 21, 63 38 C63 53, 61 69, 58 80 C56 86, 45 86, 42 80 C39 69, 35 53, 35 38 C35 26, 36 20, 39 18 Z" fill="#2563eb"/>
+                    <!-- 經典白色橫向鞋帶 -->
+                    <path d="M32 36 Q50 30 67 36 L65 48 Q50 42 33 48 Z" fill="#ffffff" stroke="#1e40af" stroke-width="1.6"/>
+                    <!-- 鞋面經典雙藍條紋 -->
+                    <path d="M34 40 Q50 34 66 40" fill="none" stroke="#2563eb" stroke-width="2"/>
+                    <path d="M33 44 Q50 38 66 44" fill="none" stroke="#2563eb" stroke-width="2"/>
+                    <!-- 重擊震撼文字 -->
+                    <text x="50" y="70" text-anchor="middle" fill="#ffffff" font-size="16" font-family="'Noto Serif TC', serif" font-weight="900" stroke="#1e3a8a" stroke-width="0.6">啪！</text>
+                </svg>
+            </div>
+        `;
+
+        // 視覺 SVG 素材：經典台灣紅白拖鞋重擊＋小強噴汁特效
+        const RED_WHITE_SLIPPER_SVG = `
+            <div class="slipper-effect absolute inset-0 flex items-center justify-center">
+                <svg viewBox="0 0 100 100" class="w-full h-full overflow-visible drop-shadow-md">
+                    <!-- 小強被壓扁爆出的黃綠色汁液灘 -->
+                    <path d="M50 24 C58 20, 67 26, 73 32 C81 35, 83 45, 76 53 C82 61, 74 72, 64 70 C58 78, 42 78, 36 70 C26 72, 18 62, 24 53 C17 45, 20 35, 28 32 C34 26, 42 20, 50 24 Z" fill="rgba(163, 198, 22, 0.88)" stroke="#657c0a" stroke-width="1.4"/>
+                    <!-- 四散噴飛的小強汁液滴 -->
+                    <circle cx="20" cy="20" r="4.2" fill="#a8cf19" class="blood-droplet" style="--tx: -16px; --ty: -16px;"/>
+                    <circle cx="80" cy="18" r="4.5" fill="#9bc213" class="blood-droplet" style="--tx: 18px; --ty: -16px;"/>
+                    <circle cx="86" cy="50" r="3.8" fill="#b4db21" class="blood-droplet" style="--tx: 20px; --ty: 3px;"/>
+                    <circle cx="78" cy="80" r="4.6" fill="#8fb310" class="blood-droplet" style="--tx: 17px; --ty: 17px;"/>
+                    <circle cx="50" cy="86" r="3.8" fill="#a8cf19" class="blood-droplet" style="--tx: 0px; --ty: 20px;"/>
+                    <circle cx="20" cy="79" r="4.4" fill="#9bc213" class="blood-droplet" style="--tx: -17px; --ty: 16px;"/>
+                    <circle cx="14" cy="49" r="3.8" fill="#b4db21" class="blood-droplet" style="--tx: -20px; --ty: -2px;"/>
+                    <ellipse cx="18" cy="32" rx="4.5" ry="2" transform="rotate(30 18 32)" fill="#9bc213" class="blood-droplet" style="--tx: -16px; --ty: -10px;"/>
+                    <ellipse cx="82" cy="32" rx="4.5" ry="2" transform="rotate(-30 82 32)" fill="#9bc213" class="blood-droplet" style="--tx: 16px; --ty: -10px;"/>
+                    <!-- 白色底邊 -->
+                    <path d="M36 14 C52 10, 68 18, 68 38 C68 54, 65 72, 62 84 C59 92, 43 92, 39 84 C35 72, 30 54, 30 38 C30 24, 31 16, 36 14 Z" fill="#ffffff" stroke="#b91c1c" stroke-width="2.5"/>
+                    <!-- 紅色內鞋墊 -->
+                    <path d="M39 18 C51 15, 63 21, 63 38 C63 53, 61 69, 58 80 C56 86, 45 86, 42 80 C39 69, 35 53, 35 38 C35 26, 36 20, 39 18 Z" fill="#dc2626"/>
+                    <!-- 經典白色橫向鞋帶 -->
+                    <path d="M32 36 Q50 30 67 36 L65 48 Q50 42 33 48 Z" fill="#ffffff" stroke="#991b1b" stroke-width="1.6"/>
+                    <!-- 鞋面經典雙紅條紋 -->
+                    <path d="M34 40 Q50 34 66 40" fill="none" stroke="#dc2626" stroke-width="2"/>
+                    <path d="M33 44 Q50 38 66 44" fill="none" stroke="#dc2626" stroke-width="2"/>
+                    <!-- 重擊震撼文字 -->
+                    <text x="50" y="70" text-anchor="middle" fill="#ffffff" font-size="16" font-family="'Noto Serif TC', serif" font-weight="900" stroke="#7f1d1d" stroke-width="0.6">啪！</text>
+                </svg>
+            </div>
+        `;
+
+        // 取得 DOM 節點
+        const mainLayout = document.getElementById('mainLayout');
+        const editorPanel = document.getElementById('editorPanel');
+        const toggleEditorBtn = document.getElementById('toggleEditorBtn');
+        const toggleEditorText = document.getElementById('toggleEditorText');
+
+        const inputMainTitle = document.getElementById('inputMainTitle');
+        const inputSubTitle = document.getElementById('inputSubTitle');
+        const inputStartBtnText = document.getElementById('inputStartBtnText');
+        const inputDuration = document.getElementById('inputDuration');
+        const inputDelay = document.getElementById('inputDelay');
+        const inputAutoEscape = document.getElementById('inputAutoEscape');
+        const cellInputsGrid = document.getElementById('cellInputsGrid');
+        const applyPlayBtn = document.getElementById('applyPlayBtn');
+        const downloadHtmlBtn = document.getElementById('downloadHtmlBtn');
+        const toastBanner = document.getElementById('toastBanner');
+        const modeBtns = document.querySelectorAll('.mode-btn');
+
+        const displayMainTitle = document.getElementById('displayMainTitle');
+        const displaySubTitle = document.getElementById('displaySubTitle');
+        const gridBoard = document.getElementById('gridBoard');
+        const questionBox = document.getElementById('questionBox');
+        const questionText = document.getElementById('questionText');
+        const statsGrid = document.getElementById('statsGrid');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const timeDisplay = document.getElementById('timeDisplay');
+        const comboDisplay = document.getElementById('comboDisplay');
+        const missStatBox = document.getElementById('missStatBox');
+        const missCountDisplay = document.getElementById('missCountDisplay');
+        const overlayModal = document.getElementById('overlayModal');
+        const pauseOverlay = document.getElementById('pauseOverlay');
+        const controlBar = document.getElementById('controlBar');
+        const modalTag = document.getElementById('modalTag');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalDesc = document.getElementById('modalDesc');
+        const resultStats = document.getElementById('resultStats');
+        const finalScore = document.getElementById('finalScore');
+        const finalHits = document.getElementById('finalHits');
+        const finalMissStatWrap = document.getElementById('finalMissStatWrap');
+        const finalMisses = document.getElementById('finalMisses');
+        const finalMaxCombo = document.getElementById('finalMaxCombo');
+        const startBtn = document.getElementById('startBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const resumeBtn = document.getElementById('resumeBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const pauseRestartBtn = document.getElementById('pauseRestartBtn');
+        const endBtn = document.getElementById('endBtn');
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+        const soundIcon = document.getElementById('soundIcon');
+        const soundText = document.getElementById('soundText');
+
+        // 顯示產生器提示橫幅
+        let toastTimer = null;
+        function showToast(msg) {
+            toastBanner.textContent = msg;
+            toastBanner.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toastBanner.classList.add('hidden');
+            }, 2200);
+        }
+
+        // Tone.js 清脆音效合成器
+        let synth = null;
+        function initAudio() {
+            try {
+                if (!synth && window.Tone) {
+                    synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'sine' },
+                        envelope: { attack: 0.005, decay: 0.08, sustain: 0, release: 0.1 }
+                    }).toDestination();
+                    synth.volume.value = -8;
+                }
+                if (window.Tone && Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+            } catch (e) {}
+        }
+
+        function playBuzzSound() {
+            if (!gameState.soundEnabled) return;
+            try {
+                if (synth) synth.triggerAttackRelease('E5', '32n');
+            } catch (e) {}
+        }
+
+        function playHitSound() {
+            if (!gameState.soundEnabled) return;
+            try {
+                if (synth) {
+                    if (gameState.currentEntityType === 'cockroach') {
+                        synth.triggerAttackRelease(['C3', 'G3'], '16n');
+                    } else {
+                        synth.triggerAttackRelease(['G5', 'B5'], '16n');
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function playWrongSound() {
+            if (!gameState.soundEnabled) return;
+            try {
+                if (synth) synth.triggerAttackRelease('D3', '16n');
+            } catch (e) {}
+        }
+
+        // 決定本回合出沒的生物種類
+        function resolveRoundEntityType() {
+            if (config.targetMode === 'mixed') {
+                return Math.random() < 0.5 ? 'mosquito' : 'cockroach';
+            }
+            return config.targetMode;
+        }
+
+        // 取得目前回合對應的生物 SVG
+        function getCurrentTargetSvg() {
+            return gameState.currentEntityType === 'cockroach' ? COCKROACH_SVG : LITERARY_MOSQUITO_SVG;
+        }
+
+        // 取得目前回合對應的擊中特效 SVG（蟑螂隨機揮出藍白拖或紅白拖）
+        function getCurrentHitEffectSvg() {
+            if (gameState.currentEntityType === 'cockroach') {
+                return Math.random() < 0.5 ? BLUE_WHITE_SLIPPER_SVG : RED_WHITE_SLIPPER_SVG;
+            }
+            return SPLAT_SVG;
+        }
+
+        // 動態生成左側 9 格題目設定輸入框
+        function renderCellInputs() {
+            if (!cellInputsGrid) return;
+            cellInputsGrid.innerHTML = '';
+            for (let i = 0; i < 9; i++) {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'flex flex-col bg-white p-1.5 rounded-lg border border-[#b0c4b5]';
+                wrapper.innerHTML = `
+                    <span class="text-[10px] font-bold text-[#3f5e48] mb-0.5">${POSITION_HINTS[i]}</span>
+                    <input type="text" maxlength="8" data-cell-idx="${i}" value="${config.labels[i]}"
+                        class="cell-label-input w-full text-xs sm:text-sm font-serif-art font-bold text-[#122118] bg-[#f6faf7] px-1.5 py-1 rounded border border-[#c5d6c9] focus:outline-none focus:border-[#2f4a39]">
+                `;
+                cellInputsGrid.appendChild(wrapper);
+            }
+
+            document.querySelectorAll('.cell-label-input').forEach(inp => {
+                inp.addEventListener('input', (e) => {
+                    const idx = Number(e.target.dataset.cellIdx);
+                    config.labels[idx] = e.target.value.trim() || PRESETS.literary.labels[idx];
+                    if (gameState.isPlaying && gameState.currentTargetIndex === idx) {
+                        questionText.textContent = config.labels[idx];
+                    }
+                });
+            });
+        }
+
+        // 建立右側九宮格格子
+        function buildGridBoard() {
+            if (!gridBoard) return;
+            gridBoard.innerHTML = '';
+            for (let i = 0; i < 9; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'grid-cell rounded-xl flex items-center justify-center p-2';
+                cell.dataset.index = i;
+                cell.addEventListener('pointerdown', (e) => {
+                    e.preventDefault();
+                    handleCellClick(i, cell);
+                });
+                gridBoard.appendChild(cell);
+            }
+        }
+
+        // 切換「目標 1 秒未擊中自動消失」統計列顯示
+        function syncAutoEscapeUI() {
+            config.autoEscapeEnabled = inputAutoEscape ? inputAutoEscape.checked : true;
+            if (config.autoEscapeEnabled) {
+                if (statsGrid) {
+                    statsGrid.classList.remove('grid-cols-3');
+                    statsGrid.classList.add('grid-cols-4');
+                }
+                if (missStatBox) missStatBox.classList.remove('hidden');
+                if (finalMissStatWrap) finalMissStatWrap.classList.remove('hidden');
+            } else {
+                if (statsGrid) {
+                    statsGrid.classList.remove('grid-cols-4');
+                    statsGrid.classList.add('grid-cols-3');
+                }
+                if (missStatBox) missStatBox.classList.add('hidden');
+                if (finalMissStatWrap) finalMissStatWrap.classList.add('hidden');
+            }
+        }
+
+        // 同步產生器標題與按鈕文字至右側封面與介面
+        function syncHeaderAndCoverUI() {
+            config.title = (inputMainTitle && inputMainTitle.value.trim()) || '夏夜逐蚊記';
+            config.subtitle = (inputSubTitle && inputSubTitle.value.trim()) || '看題辨位・眼明手快拍落';
+            config.startBtnText = (inputStartBtnText && inputStartBtnText.value.trim()) || '開始打蚊';
+
+            if (displayMainTitle) displayMainTitle.textContent = config.title;
+            if (displaySubTitle) displaySubTitle.textContent = config.subtitle;
+            if (modalTag) modalTag.textContent = config.title;
+            if (modalDesc) modalDesc.textContent = config.subtitle;
+
+            if (!gameState.isPlaying && resultStats && resultStats.classList.contains('hidden')) {
+                if (startBtn) startBtn.textContent = config.startBtnText;
+                if (modalTitle) {
+                    if (config.targetMode === 'cockroach') {
+                        modalTitle.textContent = '靜待小強竄出';
+                    } else if (config.targetMode === 'mixed') {
+                        modalTitle.textContent = '蚊強雙蟲現蹤';
+                    } else {
+                        modalTitle.textContent = '靜待蚊蹤現身';
+                    }
+                }
+            }
+        }
+
+        // 切換模式（只打蚊子 / 蟑螂藍紅白拖 / 蚊蟑綜合版）
+        function switchTargetMode(mode) {
+            config.targetMode = mode;
+            modeBtns.forEach(btn => {
+                const isActive = btn.dataset.mode === mode;
+                if (isActive) {
+                    btn.className = 'mode-btn py-2 px-1.5 rounded-lg bg-[#2f4a39] text-white text-xs font-bold tracking-wider border border-[#1f3326] transition cursor-pointer flex items-center justify-center gap-1';
+                } else {
+                    btn.className = 'mode-btn py-2 px-1.5 rounded-lg bg-[#e2ece4] hover:bg-[#d3e2d6] text-[#14241a] text-xs font-bold tracking-wider border border-[#8fa896] transition cursor-pointer flex items-center justify-center gap-1';
+                }
+            });
+
+            if (mode === 'cockroach') {
+                config.title = PRESETS.cockroach.title;
+                config.subtitle = PRESETS.cockroach.subtitle;
+                config.startBtnText = '揮拖滅強';
+                config.labels = [...PRESETS.cockroach.labels];
+            } else if (mode === 'mixed') {
+                config.title = PRESETS.mixed.title;
+                config.subtitle = PRESETS.mixed.subtitle;
+                config.startBtnText = '開始除蟲';
+                config.labels = [...PRESETS.mixed.labels];
+            } else {
+                config.title = PRESETS.literary.title;
+                config.subtitle = PRESETS.literary.subtitle;
+                config.startBtnText = '開始打蚊';
+                config.labels = [...PRESETS.literary.labels];
+            }
+
+            if (inputMainTitle) inputMainTitle.value = config.title;
+            if (inputSubTitle) inputSubTitle.value = config.subtitle;
+            if (inputStartBtnText) inputStartBtnText.value = config.startBtnText;
+
+            renderCellInputs();
+            syncHeaderAndCoverUI();
+        }
+
+        // 清除計時器與格子內容
+        function clearRoundTimers() {
+            clearTimeout(gameState.spawnTimeout);
+            clearTimeout(gameState.despawnTimeout);
+            gameState.spawnTimeout = null;
+            gameState.despawnTimeout = null;
+        }
+
+        function clearAllCells() {
+            if (!gridBoard) return;
+            Array.from(gridBoard.children).forEach(cell => {
+                cell.innerHTML = '';
+                cell.classList.remove('cell-wrong');
+            });
+        }
+
+        // 處理 1 秒未擊中自動逃逸
+        function handleTargetEscaped(escapedIndex) {
+            if (!gameState.isPlaying || gameState.isPaused) return;
+            if (!gameState.isEntityVisible || gameState.currentTargetIndex !== escapedIndex) return;
+
+            gameState.isEntityVisible = false;
+            gameState.combo = 0;
+            gameState.misses += 1;
+
+            if (comboDisplay) comboDisplay.textContent = '0';
+            if (missCountDisplay) missCountDisplay.textContent = String(gameState.misses);
+
+            const cell = gridBoard.children[escapedIndex];
+            if (cell) {
+                const escapeText = gameState.currentEntityType === 'cockroach' ? '溜走了' : '飛走了';
+                cell.innerHTML = `<span class="score-popup text-xs sm:text-sm font-serif-art font-bold text-[#8f261c]">${escapeText}</span>`;
+            }
+
+            setTimeout(() => {
+                if (gameState.isPlaying && !gameState.isPaused) {
+                    nextRound();
+                }
+            }, 180);
+        }
+
+        // 進入下一題回合
+        function nextRound() {
+            if (!gameState.isPlaying || gameState.isPaused) return;
+            clearRoundTimers();
+            clearAllCells();
+            gameState.isEntityVisible = false;
+
+            let nextIndex = Math.floor(Math.random() * 9);
+            if (nextIndex === gameState.currentTargetIndex) {
+                nextIndex = (nextIndex + 1 + Math.floor(Math.random() * 8)) % 9;
+            }
+            gameState.currentTargetIndex = nextIndex;
+            gameState.currentEntityType = resolveRoundEntityType();
+
+            if (questionText) {
+                questionText.textContent = config.labels[nextIndex] || PRESETS.literary.labels[nextIndex];
+                questionText.classList.remove('prompt-pop');
+                void questionText.offsetWidth;
+                questionText.classList.add('prompt-pop');
+            }
+
+            const delay = Math.max(0, Number(config.spawnDelayMs) || 0);
+            gameState.spawnTimeout = setTimeout(() => {
+                if (!gameState.isPlaying || gameState.isPaused) return;
+                const targetCell = gridBoard.children[nextIndex];
+                if (!targetCell) return;
+
+                targetCell.innerHTML = getCurrentTargetSvg();
+                gameState.isEntityVisible = true;
+                playBuzzSound();
+
+                if (config.autoEscapeEnabled) {
+                    gameState.despawnTimeout = setTimeout(() => {
+                        handleTargetEscaped(nextIndex);
+                    }, 1000);
+                }
+            }, delay);
+        }
+
+        // 玩家點擊格子處理
+        function handleCellClick(index, cell) {
+            if (!gameState.isPlaying || gameState.isPaused) return;
+
+            if (index === gameState.currentTargetIndex && gameState.isEntityVisible) {
+                clearRoundTimers();
+                gameState.isEntityVisible = false;
+                gameState.hits += 1;
+                gameState.combo += 1;
+                if (gameState.combo > gameState.maxCombo) {
+                    gameState.maxCombo = gameState.combo;
+                }
+
+                const gained = 10 + Math.min(gameState.combo - 1, 10) * 2;
+                gameState.score += gained;
+
+                if (scoreDisplay) scoreDisplay.textContent = String(gameState.score);
+                if (comboDisplay) comboDisplay.textContent = String(gameState.combo);
+
+                playHitSound();
+                cell.innerHTML = `
+                    ${getCurrentHitEffectSvg()}
+                    <span class="score-popup absolute top-1.5 right-2 text-xs sm:text-sm font-serif-art font-black text-[#183824] bg-white/90 px-1.5 py-0.5 rounded shadow-sm">+${gained}</span>
+                `;
+
+                setTimeout(() => {
+                    if (gameState.isPlaying && !gameState.isPaused) {
+                        nextRound();
+                    }
+                }, 260);
+            } else {
+                gameState.combo = 0;
+                if (comboDisplay) comboDisplay.textContent = '0';
+                playWrongSound();
+                cell.classList.remove('cell-wrong');
+                void cell.offsetWidth;
+                cell.classList.add('cell-wrong');
+            }
+        }
+
+        // 開始遊戲
+        function startGame() {
+            initAudio();
+            config.duration = Math.max(10, Math.min(180, Number(inputDuration?.value) || 30));
+            config.spawnDelayMs = Math.max(0, Math.min(2000, Math.round((Number(inputDelay?.value) || 0) * 1000)));
+            syncAutoEscapeUI();
+            syncHeaderAndCoverUI();
+
+            clearInterval(gameState.timerInterval);
+            clearRoundTimers();
+            clearAllCells();
+
+            gameState.isPlaying = true;
+            gameState.isPaused = false;
+            gameState.score = 0;
+            gameState.timeLeft = config.duration;
+            gameState.combo = 0;
+            gameState.maxCombo = 0;
+            gameState.hits = 0;
+            gameState.misses = 0;
+            gameState.currentTargetIndex = -1;
+            gameState.isEntityVisible = false;
+
+            if (scoreDisplay) scoreDisplay.textContent = '0';
+            if (timeDisplay) timeDisplay.textContent = `${gameState.timeLeft}s`;
+            if (comboDisplay) comboDisplay.textContent = '0';
+            if (missCountDisplay) missCountDisplay.textContent = '0';
+
+            if (overlayModal) overlayModal.classList.add('hidden');
+            if (pauseOverlay) pauseOverlay.classList.add('hidden');
+            if (controlBar) controlBar.classList.remove('opacity-50', 'pointer-events-none');
+
+            gameState.timerInterval = setInterval(() => {
+                if (!gameState.isPlaying || gameState.isPaused) return;
+                gameState.timeLeft -= 1;
+                if (timeDisplay) timeDisplay.textContent = `${Math.max(0, gameState.timeLeft)}s`;
+                if (gameState.timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+
+            nextRound();
+        }
+
+        // 暫停與繼續
+        function pauseGame() {
+            if (!gameState.isPlaying || gameState.isPaused) return;
+            gameState.isPaused = true;
+            clearRoundTimers();
+            clearAllCells();
+            gameState.isEntityVisible = false;
+            if (pauseOverlay) pauseOverlay.classList.remove('hidden');
+        }
+
+        function resumeGame() {
+            if (!gameState.isPlaying || !gameState.isPaused) return;
+            gameState.isPaused = false;
+            if (pauseOverlay) pauseOverlay.classList.add('hidden');
+            nextRound();
+        }
+
+        // 結束本局並顯示結算
+        function endGame() {
+            gameState.isPlaying = false;
+            gameState.isPaused = false;
+            clearInterval(gameState.timerInterval);
+            clearRoundTimers();
+            clearAllCells();
+            gameState.isEntityVisible = false;
+
+            if (controlBar) controlBar.classList.add('opacity-50', 'pointer-events-none');
+            if (pauseOverlay) pauseOverlay.classList.add('hidden');
+            if (questionText) questionText.textContent = '本局已圓滿落幕';
+
+            if (modalTag) modalTag.textContent = config.title;
+            if (modalTitle) modalTitle.textContent = '本局戰果結算';
+            if (modalDesc) modalDesc.textContent = config.subtitle;
+            if (finalScore) finalScore.textContent = String(gameState.score);
+            if (finalHits) finalHits.textContent = String(gameState.hits);
+            if (finalMisses) finalMisses.textContent = String(gameState.misses);
+            if (finalMaxCombo) finalMaxCombo.textContent = String(gameState.maxCombo);
+            if (resultStats) resultStats.classList.remove('hidden');
+            if (startBtn) startBtn.textContent = '再來一局';
+            if (overlayModal) overlayModal.classList.remove('hidden');
+        }
+
+        // 匯出獨立單一 HTML 遊戲檔
+        function downloadStandaloneHtml() {
+            const exportedConfig = JSON.stringify({
+                title: config.title,
+                subtitle: config.subtitle,
+                startBtnText: config.startBtnText,
+                duration: Math.max(10, Math.min(180, Number(inputDuration?.value) || 30)),
+                spawnDelayMs: Math.max(0, Math.min(2000, Math.round((Number(inputDelay?.value) || 0) * 1000))),
+                autoEscapeEnabled: inputAutoEscape ? inputAutoEscape.checked : true,
+                targetMode: config.targetMode,
+                labels: [...config.labels]
+            });
+
+            const styleContent = document.querySelector('style')?.innerHTML || '';
+            const standaloneHtml = `<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${config.title}</title>
+<script src="https://cdn.tailwindcss.com"><\/script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"><\/script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<style>${styleContent}</style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+<div class="w-full max-w-md bg-[#f8faf7]/95 backdrop-blur-md rounded-2xl shadow-xl border border-[#8ba693] p-5 flex flex-col items-center">
+    <div class="w-full flex items-center justify-between pb-3 mb-4 border-b border-[#b9cbbd]">
+        <div>
+            <h1 class="font-serif-art text-2xl font-black text-[#122118] tracking-[0.18em]">${config.title}</h1>
+            <p class="text-xs font-bold text-[#2d4536] tracking-widest mt-0.5">${config.subtitle}</p>
+        </div>
+        <button id="soundToggleBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-[#e2ece4] hover:bg-[#d3e2d6] text-[#14241a] text-xs font-bold border border-[#8fa896] cursor-pointer">● 聲響開</button>
+    </div>
+    <div id="statsGrid" class="w-full grid ${config.autoEscapeEnabled ? 'grid-cols-4' : 'grid-cols-3'} gap-2 mb-4">
+        <div class="bg-[#edf3ee] border border-[#9cb5a3] rounded-xl py-2 px-1.5 text-center">
+            <div class="text-xs font-bold text-[#2b4233]">拾得積分</div>
+            <div id="scoreDisplay" class="font-serif-art text-xl font-black text-[#122118] mt-0.5">0</div>
+        </div>
+        <div class="bg-[#edf3ee] border border-[#9cb5a3] rounded-xl py-2 px-1.5 text-center">
+            <div class="text-xs font-bold text-[#2b4233]">餘下光陰</div>
+            <div id="timeDisplay" class="font-serif-art text-xl font-black text-[#163020] mt-0.5">${config.duration}s</div>
+        </div>
+        <div class="bg-[#edf3ee] border border-[#9cb5a3] rounded-xl py-2 px-1.5 text-center">
+            <div class="text-xs font-bold text-[#2b4233]">連拍韻律</div>
+            <div id="comboDisplay" class="font-serif-art text-xl font-black text-[#122118] mt-0.5">0</div>
+        </div>
+        ${config.autoEscapeEnabled ? `<div class="bg-[#f7eded] border border-[#c49c98] rounded-xl py-2 px-1.5 text-center"><div class="text-xs font-bold text-[#6e2a23]">漏網逃逸</div><div id="missCountDisplay" class="font-serif-art text-xl font-black text-[#8f261c] mt-0.5">0</div></div>` : ''}
+    </div>
+    <div class="relative w-full aspect-square max-w-[320px] mb-4">
+        <div id="gridBoard" class="game-grid w-full h-full grid grid-cols-3 grid-rows-3 gap-2.5"></div>
+        <div id="overlayModal" class="absolute inset-0 bg-[#18291e]/95 rounded-xl flex flex-col items-center justify-center p-6 text-center z-20 border border-[#6e8f79]">
+            <div class="text-xs font-bold text-[#e3f2e8] tracking-[0.3em] mb-2 border border-[#8ab096] px-3 py-0.5 rounded-full">${config.title}</div>
+            <h2 id="modalTitle" class="font-serif-art text-2xl font-bold text-white tracking-widest mb-3">${config.targetMode === 'cockroach' ? '靜待小強竄出' : config.targetMode === 'mixed' ? '蚊強雙蟲現蹤' : '靜待蚊蹤現身'}</h2>
+            <p class="text-[#f0f7f2] text-xs mb-5 tracking-wider">${config.subtitle}</p>
+            <div id="resultStats" class="hidden w-full bg-[#243b2d] rounded-xl p-3.5 mb-5 border border-[#6e917a]">
+                <div class="text-[#e3f2e8] text-xs font-bold">本局拾得</div>
+                <div id="finalScore" class="font-serif-art text-3xl font-black text-white my-1">0</div>
+                <div class="flex justify-around text-xs text-[#edf7f0] pt-2 border-t border-[#547560]">
+                    <span>拍落：<strong id="finalHits">0</strong> 隻</span>
+                    ${config.autoEscapeEnabled ? `<span>漏網逃逸：<strong id="finalMisses" class="text-[#ffb4ab]">0</strong> 隻</span>` : ''}
+                    <span>最高連韻：<strong id="finalMaxCombo">0</strong></span>
+                </div>
+            </div>
+            <button id="startBtn" type="button" class="btn-literary font-serif-art font-bold px-8 py-2.5 rounded-lg text-base tracking-[0.25em] cursor-pointer">${config.startBtnText}</button>
+        </div>
+    </div>
+    <div class="w-full bg-[#22382a] rounded-xl p-3.5 border border-[#567560] text-center">
+        <div class="text-[#edf7f0] text-xs font-bold tracking-[0.3em] mb-1.5">— 題目・尋蹤方位 —</div>
+        <div class="bg-white rounded-lg py-2 px-4 flex items-center justify-center min-h-[50px] border border-[#72917b]">
+            <span id="questionText" class="font-serif-art text-xl font-black text-[#122118] tracking-[0.22em]">靜候題目現</span>
+        </div>
+    </div>
+</div>
+<script>
+const CFG = ${exportedConfig};
+const MOSQUITO_SVG = \`${LITERARY_MOSQUITO_SVG}\`;
+const SPLAT_SVG = \`${SPLAT_SVG}\`;
+const ROACH_SVG = \`${COCKROACH_SVG}\`;
+const BLUE_SLIPPER = \`${BLUE_WHITE_SLIPPER_SVG}\`;
+const RED_SLIPPER = \`${RED_WHITE_SLIPPER_SVG}\`;
+let state = { playing:false, score:0, time:CFG.duration, combo:0, maxCombo:0, hits:0, misses:0, idx:-1, type:'mosquito', visible:false, spawnT:null, despawnT:null, timer:null, sound:true };
+const grid = document.getElementById('gridBoard');
+for(let i=0;i<9;i++){
+    const c=document.createElement('div');
+    c.className='grid-cell rounded-xl flex items-center justify-center p-2';
+    c.addEventListener('pointerdown',(e)=>{e.preventDefault();hitCell(i,c);});
+    grid.appendChild(c);
+}
+document.getElementById('soundToggleBtn').onclick=function(){state.sound=!state.sound;this.textContent=state.sound?'● 聲響開':'○ 靜音中';};
+document.getElementById('startBtn').onclick=function(){
+    clearInterval(state.timer);clearTimeout(state.spawnT);clearTimeout(state.despawnT);
+    state={...state,playing:true,score:0,time:CFG.duration,combo:0,maxCombo:0,hits:0,misses:0,idx:-1,visible:false};
+    document.getElementById('scoreDisplay').textContent='0';
+    document.getElementById('timeDisplay').textContent=state.time+'s';
+    document.getElementById('comboDisplay').textContent='0';
+    if(document.getElementById('missCountDisplay'))document.getElementById('missCountDisplay').textContent='0';
+    document.getElementById('overlayModal').classList.add('hidden');
+    state.timer=setInterval(()=>{
+        state.time--;
+        document.getElementById('timeDisplay').textContent=Math.max(0,state.time)+'s';
+        if(state.time<=0){
+            state.playing=false;clearInterval(state.timer);clearTimeout(state.spawnT);clearTimeout(state.despawnT);
+            Array.from(grid.children).forEach(el=>el.innerHTML='');
+            document.getElementById('modalTitle').textContent='本局戰果結算';
+            document.getElementById('finalScore').textContent=state.score;
+            document.getElementById('finalHits').textContent=state.hits;
+            if(document.getElementById('finalMisses'))document.getElementById('finalMisses').textContent=state.misses;
+            document.getElementById('finalMaxCombo').textContent=state.maxCombo;
+            document.getElementById('resultStats').classList.remove('hidden');
+            document.getElementById('startBtn').textContent='再來一局';
+            document.getElementById('overlayModal').classList.remove('hidden');
+        }
+    },1000);
+    nextTurn();
+};
+function nextTurn(){
+    if(!state.playing)return;
+    clearTimeout(state.spawnT);clearTimeout(state.despawnT);
+    Array.from(grid.children).forEach(el=>el.innerHTML='');
+    state.visible=false;
+    let n=Math.floor(Math.random()*9);
+    if(n===state.idx)n=(n+1)%9;
+    state.idx=n;
+    state.type=CFG.targetMode==='mixed'?(Math.random()<0.5?'mosquito':'cockroach'):CFG.targetMode;
+    document.getElementById('questionText').textContent=CFG.labels[n];
+    state.spawnT=setTimeout(()=>{
+        if(!state.playing)return;
+        grid.children[n].innerHTML=state.type==='cockroach'?ROACH_SVG:MOSQUITO_SVG;
+        state.visible=true;
+        if(CFG.autoEscapeEnabled){
+            state.despawnT=setTimeout(()=>{
+                if(!state.playing||!state.visible||state.idx!==n)return;
+                state.visible=false;state.combo=0;state.misses++;
+                document.getElementById('comboDisplay').textContent='0';
+                if(document.getElementById('missCountDisplay'))document.getElementById('missCountDisplay').textContent=state.misses;
+                grid.children[n].innerHTML='<span class="score-popup text-xs font-serif-art font-bold text-[#8f261c]">'+(state.type==='cockroach'?'溜走了':'飛走了')+'</span>';
+                setTimeout(nextTurn,180);
+            },1000);
+        }
+    },CFG.spawnDelayMs);
+}
+function hitCell(i,cell){
+    if(!state.playing)return;
+    if(i===state.idx&&state.visible){
+        clearTimeout(state.despawnT);state.visible=false;state.hits++;state.combo++;
+        if(state.combo>state.maxCombo)state.maxCombo=state.combo;
+        const pts=10+Math.min(state.combo-1,10)*2;state.score+=pts;
+        document.getElementById('scoreDisplay').textContent=state.score;
+        document.getElementById('comboDisplay').textContent=state.combo;
+        cell.innerHTML=(state.type==='cockroach'?(Math.random()<0.5?BLUE_SLIPPER:RED_SLIPPER):SPLAT_SVG)+'<span class="score-popup absolute top-1.5 right-2 text-xs font-serif-art font-black text-[#183824] bg-white/90 px-1.5 py-0.5 rounded">+'+pts+'</span>';
+        setTimeout(nextTurn,260);
+    }else{
+        state.combo=0;document.getElementById('comboDisplay').textContent='0';
+        cell.classList.remove('cell-wrong');void cell.offsetWidth;cell.classList.add('cell-wrong');
+    }
+}
+<\/script>
+</body>
+</html>`;
+
+            const blob = new Blob([standaloneHtml], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${config.title || '九宮格打蚊子'}.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('已匯出獨立 HTML 遊戲檔！');
+        }
+
+        // 綁定所有互動事件
+        modeBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                switchTargetMode(btn.dataset.mode);
+                showToast('已切換目標模式與題庫！');
+            });
+        });
+
+        inputMainTitle?.addEventListener('input', syncHeaderAndCoverUI);
+        inputSubTitle?.addEventListener('input', syncHeaderAndCoverUI);
+        inputStartBtnText?.addEventListener('input', syncHeaderAndCoverUI);
+        inputAutoEscape?.addEventListener('change', syncAutoEscapeUI);
+
+        toggleEditorBtn?.addEventListener('click', () => {
+            gameState.editorVisible = !gameState.editorVisible;
+            if (gameState.editorVisible) {
+                editorPanel?.classList.remove('hidden');
+                mainLayout?.classList.add('md:grid-cols-2', 'max-w-5xl');
+                mainLayout?.classList.remove('max-w-md');
+                if (toggleEditorText) toggleEditorText.textContent = '收合編輯';
+            } else {
+                editorPanel?.classList.add('hidden');
+                mainLayout?.classList.remove('md:grid-cols-2', 'max-w-5xl');
+                mainLayout?.classList.add('max-w-md');
+                if (toggleEditorText) toggleEditorText.textContent = '展開編輯';
+            }
+        });
+
+        soundToggleBtn?.addEventListener('click', () => {
+            gameState.soundEnabled = !gameState.soundEnabled;
+            if (soundIcon) soundIcon.textContent = gameState.soundEnabled ? '●' : '○';
+            if (soundText) soundText.textContent = gameState.soundEnabled ? '聲響開' : '靜音中';
+        });
+
+        applyPlayBtn?.addEventListener('click', () => {
+            showToast('已套用設定並開始遊戲！');
+            startGame();
+        });
+
+        downloadHtmlBtn?.addEventListener('click', downloadStandaloneHtml);
+        startBtn?.addEventListener('click', startGame);
+        pauseBtn?.addEventListener('click', pauseGame);
+        resumeBtn?.addEventListener('click', resumeGame);
+        restartBtn?.addEventListener('click', startGame);
+        pauseRestartBtn?.addEventListener('click', startGame);
+        endBtn?.addEventListener('click', endGame);
+
+        // 初始化畫面
+        renderCellInputs();
+        buildGridBoard();
+        syncAutoEscapeUI();
+        syncHeaderAndCoverUI();
+    </script>
+</body>
+</html>
