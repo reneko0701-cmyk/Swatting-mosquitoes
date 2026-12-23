@@ -308,15 +308,15 @@
             </div>
 
             <!-- 遊戲控制列：暫停 / 重新來過 / 結束 -->
-            <div id="controlBar" class="w-full grid grid-cols-3 gap-2.5 mb-4 opacity-50 pointer-events-none transition-opacity duration-200">
-                <button id="pauseBtn" type="button" class="py-2 px-3 rounded-lg bg-[#e2ece4] hover:bg-[#d3e2d6] active:scale-95 text-[#14241a] text-xs font-serif-art font-bold tracking-widest border border-[#8fa896] transition cursor-pointer">
-                    暫停歇息
+            <!-- 遊戲控制列：暫停／休息 與 重新來過 -->
+            <div id="controlBar" class="w-full grid grid-cols-2 gap-3 mb-4 opacity-50 pointer-events-none transition-opacity duration-200">
+                <button id="pauseBtn" type="button" class="py-2 px-4 rounded-lg bg-[#e2ece4] hover:bg-[#d3e2d6] active:scale-95 text-[#14241a] text-xs font-serif-art font-bold tracking-widest border border-[#8fa896] transition cursor-pointer flex items-center justify-center gap-1.5 shadow-xs">
+                    <span>⏸</span>
+                    <span>暫停／休息</span>
                 </button>
-                <button id="restartBtn" type="button" class="py-2 px-3 rounded-lg bg-[#e2ece4] hover:bg-[#d3e2d6] active:scale-95 text-[#14241a] text-xs font-serif-art font-bold tracking-widest border border-[#8fa896] transition cursor-pointer">
-                    重新來過
-                </button>
-                <button id="endBtn" type="button" class="py-2 px-3 rounded-lg bg-[#f2e4e2] hover:bg-[#e8d3d0] active:scale-95 text-[#69221b] text-xs font-serif-art font-bold tracking-widest border border-[#c4928d] transition cursor-pointer">
-                    結束本局
+                <button id="restartBtn" type="button" class="py-2 px-4 rounded-lg bg-[#e2ece4] hover:bg-[#d3e2d6] active:scale-95 text-[#14241a] text-xs font-serif-art font-bold tracking-widest border border-[#8fa896] transition cursor-pointer flex items-center justify-center gap-1.5 shadow-xs">
+                    <span>↺</span>
+                    <span>重新來過</span>
                 </button>
             </div>
 
@@ -506,7 +506,6 @@
         const controlBar = document.getElementById('controlBar');
         const pauseBtn = document.getElementById('pauseBtn');
         const restartBtn = document.getElementById('restartBtn');
-        const endBtn = document.getElementById('endBtn');
 
         const statsGrid = document.getElementById('statsGrid');
         const scoreDisplay = document.getElementById('scoreDisplay');
@@ -605,6 +604,8 @@
 
         // Tone.js 音效合成器
         let synth = null;
+        let slapMembrane = null;
+        let slapNoise = null;
         function playSound(type) {
             if (!gameState.soundEnabled || typeof Tone === 'undefined') return;
             try {
@@ -615,11 +616,27 @@
                     synth = new Tone.PolySynth(Tone.Synth).toDestination();
                     synth.volume.value = -8;
                 }
+                if (!slapMembrane) {
+                    slapMembrane = new Tone.MembraneSynth({
+                        pitchDecay: 0.04,
+                        octaves: 4,
+                        envelope: { attack: 0.002, decay: 0.14, sustain: 0 }
+                    }).toDestination();
+                    slapMembrane.volume.value = -2;
+                }
+                if (!slapNoise) {
+                    slapNoise = new Tone.NoiseSynth({
+                        noise: { type: 'white' },
+                        envelope: { attack: 0.001, decay: 0.08, sustain: 0 }
+                    }).toDestination();
+                    slapNoise.volume.value = -4;
+                }
                 const now = Tone.now();
                 if (type === 'hit_mosquito') {
                     synth.triggerAttackRelease(['E5', 'B5'], '32n', now);
                 } else if (type === 'hit_roach') {
-                    synth.triggerAttackRelease(['C3', 'G3'], '16n', now);
+                    slapMembrane.triggerAttackRelease('G2', '16n', now);
+                    slapNoise.triggerAttackRelease('32n', now);
                 } else if (type === 'wrong') {
                     synth.triggerAttackRelease('F3', '16n', now);
                 } else if (type === 'escape') {
@@ -1025,7 +1042,6 @@
         resumeBtn?.addEventListener('click', resumeGame);
         restartBtn?.addEventListener('click', resetToInitialScreen);
         pauseRestartBtn?.addEventListener('click', resetToInitialScreen);
-        endBtn?.addEventListener('click', endGame);
 
         soundToggleBtn?.addEventListener('click', () => {
             gameState.soundEnabled = !gameState.soundEnabled;
